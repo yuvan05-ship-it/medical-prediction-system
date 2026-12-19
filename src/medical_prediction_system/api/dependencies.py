@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Dict, Optional, Any
 from functools import lru_cache
 
+import numpy as np
 import torch
 import torch.nn as nn
 
