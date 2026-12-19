@@ -86,7 +86,34 @@ RUN pip install --upgrade pip setuptools wheel && \
     pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cu121
 
 # =====================================================================
-# Production stage - minimal runtime
+# Development stage (build with: docker build --target development)
+# =====================================================================
+FROM base as development
+
+# Install dev dependencies
+COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/bin /usr/local/bin
+
+COPY --chown=appuser:appuser src/ ./src/
+COPY --chown=appuser:appuser configs/ ./configs/
+COPY --chown=appuser:appuser pyproject.toml ./
+COPY --chown=appuser:appuser requirements.txt ./
+COPY --chown=appuser:appuser requirements-dev.txt ./
+
+RUN pip install --no-cache-dir -r requirements-dev.txt && \
+    pip install --no-cache-dir -e .
+
+RUN mkdir -p /app/models /app/logs /app/data && \
+    chown -R appuser:appuser /app/models /app/logs /app/data
+
+USER appuser
+
+EXPOSE 8000 8501
+
+CMD ["bash"]
+
+# =====================================================================
+# Production stage - minimal runtime (DEFAULT TARGET)
 # =====================================================================
 FROM base as production
 
@@ -145,31 +172,3 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
 CMD ["python", "-m", "uvicorn", "medical_prediction_system.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
-
-
-# =====================================================================
-# Development stage
-# =====================================================================
-FROM base as development
-
-# Install dev dependencies
-COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
-COPY --from=builder /usr/local/bin /usr/local/bin
-
-COPY --chown=appuser:appuser src/ ./src/
-COPY --chown=appuser:appuser configs/ ./configs/
-COPY --chown=appuser:appuser pyproject.toml ./
-COPY --chown=appuser:appuser requirements.txt ./
-COPY --chown=appuser:appuser requirements-dev.txt ./
-
-RUN pip install --no-cache-dir -r requirements-dev.txt && \
-    pip install --no-cache-dir -e .
-
-RUN mkdir -p /app/models /app/logs /app/data && \
-    chown -R appuser:appuser /app/models /app/logs /app/data
-
-USER appuser
-
-EXPOSE 8000 8501
-
-CMD ["bash"]
