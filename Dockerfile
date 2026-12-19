@@ -159,6 +159,7 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 COPY --chown=appuser:appuser src/ ./src/
 COPY --chown=appuser:appuser configs/ ./configs/
 COPY --chown=appuser:appuser pyproject.toml ./
+COPY --chown=appuser:appuser requirements.txt ./
 COPY --chown=appuser:appuser requirements-dev.txt ./
 
 RUN pip install --no-cache-dir -r requirements-dev.txt && \
