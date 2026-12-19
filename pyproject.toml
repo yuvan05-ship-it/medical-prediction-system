@@ -69,6 +69,7 @@ dependencies = [
     "rich>=13.7.0",
     "pyyaml>=6.0",
     "python-dotenv>=1.0.0",
+    "seaborn>=0.13.0",
 ]
 
 [project.optional-dependencies]
