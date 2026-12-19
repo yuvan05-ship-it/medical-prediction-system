@@ -81,13 +81,14 @@ FROM base as production
 COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
 
-# Copy application code
+# Copy application code (source goes to /app/src for setuptools find)
 COPY --chown=appuser:appuser src/ ./src/
 COPY --chown=appuser:appuser configs/ ./configs/
 COPY --chown=appuser:appuser pyproject.toml ./
+COPY --chown=appuser:appuser README.md ./
 
-# Install package in development mode
-RUN pip install --no-cache-dir -e .
+# Install package (NOT editable - more reliable in containers)
+RUN pip install --no-cache-dir .
 
 # Create directories for models and logs
 RUN mkdir -p /app/models /app/logs /app/data && \
