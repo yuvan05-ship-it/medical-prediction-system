@@ -34,7 +34,7 @@ notebook==7.1.2
 # Profiling
 py-spy==0.3.14
 snakeviz==2.2.1
-memory-profiler==0.61.1
+memory-profiler==0.61.0
 
 # Experiment Tracking (optional)
 wandb==0.17.0
