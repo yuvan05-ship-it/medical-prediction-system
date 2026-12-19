@@ -1,6 +1,9 @@
 # Multi-stage Dockerfile for Medical Prediction System
 # CPU-only production build (GPU stages removed for simplicity)
 
+# Build argument to force cache invalidation
+ARG CACHE_BUST=5
+
 # =====================================================================
 # Base stage - common dependencies
 # =====================================================================
