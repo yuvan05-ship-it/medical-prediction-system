@@ -537,3 +537,36 @@ class MetricsTracker:
         y_pred = np.concatenate(self.y_pred_list, axis=0) if self.y_pred_list else np.array([])
         y_score = np.concatenate(self.y_score_list, axis=0) if self.y_score_list else None
         return y_true, y_pred, y_score
+
+
+def calculate_metrics(
+    y_true: Union[np.ndarray, torch.Tensor],
+    y_pred: Union[np.ndarray, torch.Tensor],
+    y_score: Optional[Union[np.ndarray, torch.Tensor]] = None,
+    task_type: str = "multiclass",
+    num_classes: int = 2,
+    class_names: Optional[List[str]] = None,
+) -> Dict[str, float]:
+    """
+    Convenience function to calculate all relevant metrics at once.
+
+    Args:
+        y_true: Ground truth labels
+        y_pred: Predicted labels
+        y_score: Prediction scores/probabilities (optional)
+        task_type: 'multiclass', 'multilabel', or 'binary'
+        num_classes: Number of classes
+        class_names: List of class names
+
+    Returns:
+        Dictionary of metric names to values
+    """
+    tracker = MetricsTracker(
+        task_type=task_type,
+        num_classes=num_classes,
+        class_names=class_names,
+        compute_per_class=True,
+        compute_ci=False,
+    )
+    tracker.update(y_true, y_pred, y_score)
+    return tracker.compute()
