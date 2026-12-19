@@ -194,6 +194,14 @@ def numpy_to_base64(img_array: np.ndarray) -> str:
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
+def image_to_base64(img_array: np.ndarray) -> str:
+    """Convert image array (numpy or PIL) to base64 encoded PNG.
+
+    Alias for numpy_to_base64 for compatibility.
+    """
+    return numpy_to_base64(img_array)
+
+
 def create_heatmap_overlay(
     image: np.ndarray,
     heatmap: np.ndarray,
