@@ -1,0 +1,48 @@
+# Development Requirements
+# Install with: pip install -r requirements-dev.txt
+
+# Core requirements
+-r requirements.txt
+
+# Testing
+pytest==8.1.1
+pytest-cov==4.1.0
+pytest-mock==3.13.0
+pytest-asyncio==0.23.3
+pytest-xdist==3.5.0
+
+# Code Quality
+ruff==0.4.0
+black==24.3.0
+isort==5.13.2
+mypy==1.9.0
+pylint==3.1.0
+
+# Pre-commit
+pre-commit==3.6.2
+
+# Documentation
+mkdocs==1.5.3
+mkdocs-material==9.5.3
+mkdocstrings[python]==0.25.1
+
+# Jupyter
+jupyter==1.0.0
+ipykernel==6.29.4
+notebook==7.1.2
+
+# Profiling
+py-spy==0.3.14
+snakeviz==2.2.1
+memory-profiler==0.61.1
+
+# Experiment Tracking (optional)
+wandb==0.17.0
+mlflow==2.12.1
+
+# ONNX Export (optional)
+onnx==1.16.1
+onnxruntime==1.18.0
+
+# TensorBoard
+tensorboard==2.16.2

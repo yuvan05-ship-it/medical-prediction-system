@@ -1,0 +1,136 @@
+# ECG Module Configuration (PTB-XL / Chapman-Shaoxing / CPSC)
+
+module:
+  name: "ecg"
+  num_classes: 71  # PTB-XL: 71 SCP-ECG statements (multi-label)
+  # Common superclasses for simpler evaluation:
+  # 0: Normal (NORM)
+  # 1: Myocardial Infarction (MI)
+  # 2: ST/T Change (STTC)
+  # 3: Conduction Disturbance (CD)
+  # 4: Hypertrophy (HYP)
+  superclasses: 5
+  class_names_superclass:
+    - "NORM"
+    - "MI"
+    - "STTC"
+    - "CD"
+    - "HYP"
+  task_type: "multilabel"  # multilabel for full, multiclass for superclass
+
+# Model architecture
+model:
+  # 1D CNN backbones for ECG
+  backbone: "resnet1d_wang"  # resnet1d_wang, resnet1d_staram, xresnet1d, efficientnet1d, lstm_attention
+  pretrained: false  # No ImageNet pretraining for 1D ECG
+  freeze_backbone: false
+  dropout: 0.3
+  hidden_dim: 256
+  pool: "adaptive_avg"  # adaptive_avg, adaptive_max, attention
+  # Input: (batch, leads, time_steps) = (batch, 12, 1000) for 10s @ 100Hz
+  in_channels: 12
+  seq_length: 1000
+
+# Dataset
+dataset:
+  name: "ptb_xl"  # ptb_xl, chapman_shaoxing, cpsc2018, ningbo
+  root_dir: "${data.raw_dir}/ptb_xl"
+  csv_file: "ptbxl_database.csv"
+  records_path: "records100"  # records100 (100Hz) or records500 (500Hz)
+  label_col: "scp_codes"
+  patient_id_col: "patient_id"
+  strat_fold_col: "strat_fold"  # PTB-XL official 10-fold
+  sampling_rate: 100
+  duration: 10  # seconds
+  leads: 12
+  # Preprocessing
+  bandpass_filter: [0.5, 40.0]  # Hz
+  notch_filter: 50.0  # Hz (or 60 for US)
+  normalize: "per_lead"  # per_lead, global, none
+  augment_lead_dropout: 0.1
+
+# Patient-level split (use official PTB-XL folds)
+split:
+  method: "official_folds"  # official_folds, patient, random
+  train_folds: [1, 2, 3, 4, 5, 6, 7, 8]
+  val_folds: [9]
+  test_folds: [10]
+  seed: 42
+
+# Class imbalance handling
+imbalance:
+  method: "weighted_loss"
+  focal_loss:
+    alpha: 0.25
+    gamma: 2.0
+  class_weights: "auto"
+  # Per-superclass weights
+  superclass_weights: "auto"
+
+# Training
+training:
+  batch_size: 64
+  epochs: 50
+  early_stopping_patience: 10
+  optimizer:
+    lr: 1e-3
+    weight_decay: 1e-4
+  scheduler:
+    name: "one_cycle"
+    max_lr: 1e-3
+    pct_start: 0.3
+    div_factor: 25
+
+# Augmentation (ECG-specific, 1D)
+augmentation:
+  train:
+    # Time-domain
+    random_crop:
+      p: 0.5
+      crop_ratio: 0.9
+    time_warp:
+      p: 0.3
+      sigma: 0.2
+    gaussian_noise:
+      p: 0.3
+      std: 0.01
+    baseline_wander:
+      p: 0.3
+      amplitude: 0.1
+    powerline_interference:
+      p: 0.2
+      frequency: 50.0
+    # Lead dropout
+    lead_dropout:
+      p: 0.1
+      max_leads: 2
+    # Amplitude scaling
+    amplitude_scale:
+      p: 0.3
+      scale_range: [0.8, 1.2]
+    # Sign flip
+    sign_flip:
+      p: 0.1
+
+# Test-time augmentation
+tta:
+  enabled: true
+  transforms:
+    - "original"
+    - "gaussian_noise"
+    - "amplitude_scale"
+
+# Evaluation
+evaluation:
+  metrics:
+    - "accuracy"
+    - "f1_macro"
+    - "f1_weighted"
+    - "f1_samples"  # For multilabel
+    - "auc_roc"
+    - "auc_pr"
+    - "confusion_matrix"
+    - "classification_report"
+  superclass_evaluation: true
+  threshold: 0.5
+  per_lead_analysis: false

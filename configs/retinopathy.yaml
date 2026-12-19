@@ -1,0 +1,128 @@
+# Diabetic Retinopathy Module Configuration (APTOS / EyePACS / IDRiD)
+
+module:
+  name: "retinopathy"
+  num_classes: 5
+  class_names:
+    - "No DR"
+    - "Mild"
+    - "Moderate"
+    - "Severe"
+    - "Proliferative DR"
+  task_type: "multiclass"  # ordinal classification
+
+# Model architecture
+model:
+  backbone: "efficientnet_b3"  # efficientnet_b0-b7, resnet50, densenet121, convnext_small
+  pretrained: true
+  freeze_backbone: false
+  freeze_epochs: 5
+  dropout: 0.4
+  hidden_dim: 512
+  pool: "avg"
+  ordinal_regression: true  # Use ordinal loss for DR grading
+
+# Dataset
+dataset:
+  name: "aptos"  # aptos, eyepacs, idrid, kaggle_dr
+  root_dir: "${data.raw_dir}/aptos"
+  csv_file: "train.csv"
+  image_col: "id_code"
+  label_col: "diagnosis"
+  patient_id_col: "id_code"  # APTOS doesn't have patient IDs, use image ID
+  image_size: [512, 512]  # Higher resolution for retinal details
+  cache_images: false
+  crop_black_border: true
+  enhance_contrast: true
+
+# Patient-level split (APTOS: use image-level with stratification)
+split:
+  method: "stratified"
+  ratios: [0.7, 0.15, 0.15]
+  stratify_by: "label"
+  seed: 42
+
+# Class imbalance handling
+imbalance:
+  method: "weighted_loss"
+  focal_loss:
+    alpha: 0.25
+    gamma: 2.0
+  class_weights: "auto"
+
+# Training
+training:
+  batch_size: 16
+  epochs: 40
+  early_stopping_patience: 10
+  optimizer:
+    lr: 1e-4
+    weight_decay: 1e-4
+  scheduler:
+    warmup_epochs: 5
+
+# Augmentation (retina-specific)
+augmentation:
+  image_size: [512, 512]
+  train:
+    horizontal_flip: 0.5
+    vertical_flip: 0.5
+    rotate_limit: 180
+    shift_scale_rotate:
+      shift_limit: 0.0625
+      scale_limit: 0.1
+      rotate_limit: 180
+      p: 0.7
+    brightness_contrast:
+      brightness_limit: 0.2
+      contrast_limit: 0.2
+      p: 0.5
+    gaussian_noise:
+      var_limit: [5, 30]
+      p: 0.2
+    clahe:
+      clip_limit: 2.0
+      tile_grid_size: [8, 8]
+      p: 0.5
+    elastic_transform:
+      alpha: 1
+      sigma: 50
+      p: 0.3
+    grid_distortion:
+      p: 0.3
+    optical_distortion:
+      distort_limit: 0.05
+      shift_limit: 0.05
+      p: 0.2
+    coarse_dropout:
+      max_holes: 8
+      max_height: 64
+      max_width: 64
+      p: 0.3
+    # Retina-specific
+    random_crop_from_border:
+      p: 0.3
+    fundus_augmentation:
+      p: 0.3
+
+# Test-time augmentation
+tta:
+  enabled: true
+  transforms:
+    - "original"
+    - "horizontal_flip"
+    - "vertical_flip"
+    - "rotate_90"
+    - "rotate_180"
+    - "rotate_270"
+
+# Evaluation
+evaluation:
+  metrics:
+    - "accuracy"
+    - "f1_macro"
+    - "f1_weighted"
+    - "quadratic_kappa"  # Important for DR grading
+    - "auc_roc"
+    - "confusion_matrix"
+  ordinal_aware: true

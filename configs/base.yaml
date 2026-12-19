@@ -1,0 +1,142 @@
+# Base configuration for Medical Prediction System
+# All paths relative to project root
+
+# Project metadata
+project:
+  name: "medical-prediction-system"
+  version: "0.1.0"
+  seed: 42
+  device: "auto"  # auto, cuda, cpu, mps
+  num_workers: 4
+  pin_memory: true
+
+# Data directories
+data:
+  root_dir: "data"
+  raw_dir: "${data.root_dir}/raw"
+  processed_dir: "${data.root_dir}/processed"
+  synthetic_dir: "${data.root_dir}/synthetic"
+  splits_dir: "${data.root_dir}/splits"
+  models_dir: "models"
+
+# Logging
+logging:
+  level: "INFO"
+  format: "[%(asctime)s] %(levelname)s %(name)s: %(message)s"
+  log_dir: "logs"
+  wandb:
+    enabled: true
+    project: "medical-prediction-system"
+    entity: null
+    tags: ["development"]
+
+# Training defaults
+training:
+  batch_size: 32
+  val_batch_size: 64
+  epochs: 50
+  early_stopping_patience: 10
+  gradient_clip_val: 1.0
+  accumulate_grad_batches: 1
+  precision: "16-mixed"  # 16-mixed, 32, bf16-mixed
+  compile_model: false  # torch.compile
+
+# Optimizer defaults
+optimizer:
+  name: "adamw"
+  lr: 1e-4
+  weight_decay: 1e-4
+  betas: [0.9, 0.999]
+  eps: 1e-8
+
+# Scheduler defaults
+scheduler:
+  name: "cosine_annealing_warm_restarts"
+  t_0: 10
+  t_mult: 2
+  eta_min: 1e-6
+  warmup_epochs: 5
+
+# Augmentation defaults (Albumentations)
+augmentation:
+  image_size: [224, 224]
+  normalize:
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+  train:
+    horizontal_flip: 0.5
+    vertical_flip: 0.1
+    rotate_limit: 15
+    shift_scale_rotate:
+      shift_limit: 0.0625
+      scale_limit: 0.1
+      rotate_limit: 15
+      p: 0.5
+    brightness_contrast:
+      brightness_limit: 0.2
+      contrast_limit: 0.2
+      p: 0.5
+    gaussian_noise:
+      var_limit: [10, 50]
+      p: 0.3
+    clahe:
+      clip_limit: 2.0
+      tile_grid_size: [8, 8]
+      p: 0.3
+    elastic_transform:
+      alpha: 1
+      sigma: 50
+      p: 0.2
+    grid_distortion:
+      p: 0.2
+    coarse_dropout:
+      max_holes: 8
+      max_height: 32
+      max_width: 32
+      p: 0.3
+  val:
+    center_crop: true
+
+# Evaluation metrics
+evaluation:
+  metrics:
+    - "accuracy"
+    - "f1_macro"
+    - "f1_weighted"
+    - "auc_roc"
+    - "auc_pr"
+    - "confusion_matrix"
+    - "classification_report"
+  threshold: 0.5
+  bootstrap_ci: true
+  n_bootstrap: 1000
+
+# Explainability
+explainability:
+  gradcam:
+    target_layers: "auto"  # auto-detect last conv layer
+    use_gradcam_pp: true
+    colormap: "jet"
+    alpha: 0.5
+
+# API Server
+api:
+  host: "0.0.0.0"
+  port: 8000
+  reload: false
+  workers: 1
+  timeout: 60
+  max_upload_size: 50  # MB
+  cors_origins:
+    - "http://localhost:8501"
+    - "http://localhost:3000"
+
+# Frontend
+frontend:
+  host: "0.0.0.0"
+  port: 8501
+  theme:
+    primary_color: "#0066cc"
+    background_color: "#ffffff"
+    secondary_background_color: "#f0f2f6"
+    text_color: "#262730"

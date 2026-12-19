@@ -1,0 +1,113 @@
+# Chest X-ray Module Configuration (CheXpert / ChestX-ray14)
+
+module:
+  name: "chest_xray"
+  num_classes: 14  # CheXpert: 14 pathologies
+  class_names:
+    - "No Finding"
+    - "Enlarged Cardiomediastinum"
+    - "Cardiomegaly"
+    - "Lung Opacity"
+    - "Lung Lesion"
+    - "Edema"
+    - "Consolidation"
+    - "Pneumonia"
+    - "Atelectasis"
+    - "Pneumothorax"
+    - "Pleural Effusion"
+    - "Pleural Other"
+    - "Fracture"
+    - "Support Devices"
+  task_type: "multilabel"  # multilabel, multiclass
+
+# Model architecture
+model:
+  backbone: "densenet121"  # densenet121, resnet50, efficientnet_b0, convnext_tiny
+  pretrained: true
+  freeze_backbone: false
+  freeze_epochs: 5
+  dropout: 0.3
+  hidden_dim: 512
+  pool: "avg"  # avg, max, gem
+
+# Dataset
+dataset:
+  name: "chexpert"  # chexpert, chestxray14, mimic-cxr
+  root_dir: "${data.raw_dir}/chexpert"
+  csv_file: "train.csv"
+  image_col: "Path"
+  label_cols: "${module.class_names}"
+  patient_id_col: "PatientID"
+  study_id_col: "StudyID"
+  frontal_only: true  # Use only frontal (AP/PA) views
+  image_size: [224, 224]
+  cache_images: false
+
+# Patient-level split
+split:
+  method: "patient"  # patient, study, random
+  ratios: [0.7, 0.15, 0.15]
+  stratify_by: "label_cardinality"  # label_cardinality, primary_label, none
+  seed: 42
+
+# Class imbalance handling
+imbalance:
+  method: "weighted_loss"  # weighted_loss, sampler, focal_loss, oversample, undersample
+  focal_loss:
+    alpha: 0.25
+    gamma: 2.0
+  sampler:
+    replacement: true
+  class_weights: "auto"  # auto, balanced, or list of weights
+
+# Training (overrides base)
+training:
+  batch_size: 16
+  epochs: 30
+  early_stopping_patience: 8
+  optimizer:
+    lr: 5e-5
+    weight_decay: 1e-4
+  scheduler:
+    warmup_epochs: 3
+
+# Augmentation (overrides base)
+augmentation:
+  train:
+    horizontal_flip: 0.5
+    rotate_limit: 10
+    shift_scale_rotate:
+      shift_limit: 0.05
+      scale_limit: 0.05
+      rotate_limit: 10
+      p: 0.5
+    brightness_contrast:
+      brightness_limit: 0.15
+      contrast_limit: 0.15
+      p: 0.5
+    gaussian_noise:
+      var_limit: [5, 25]
+      p: 0.2
+    clahe:
+      clip_limit: 2.0
+      p: 0.3
+    grid_distortion:
+      p: 0.1
+    elastic_transform:
+      alpha: 0.5
+      sigma: 25
+      p: 0.1
+
+# Test-time augmentation
+tta:
+  enabled: true
+  transforms:
+    - "original"
+    - "horizontal_flip"
+    - "rotate_5"
+    - "rotate_-5"
+
+# Evaluation
+evaluation:
+  thresholds: "per_class"  # per_class, global, optimal
+  calibration: "temperature"  # none, temperature, platt

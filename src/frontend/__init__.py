@@ -1,0 +1,3 @@
+"""
+Frontend package - Streamlit application.
+"""

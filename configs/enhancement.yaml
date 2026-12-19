@@ -1,0 +1,87 @@
+# Image Enhancement Pipeline Configuration
+
+# Pipeline stages (enabled/disabled)
+pipeline:
+  denoising:
+    enabled: true
+    method: "dncnn"  # nlm, dncnn, unet
+    nlm:
+      h: 10.0
+      template_window_size: 7
+      search_window_size: 21
+    dncnn:
+      depth: 17
+      num_channels: 64
+      kernel_size: 3
+      use_bn: true
+    unet:
+      encoder: "resnet34"
+      encoder_weights: "imagenet"
+      decoder_channels: [256, 128, 64, 32, 16]
+      use_batchnorm: true
+  contrast:
+    enabled: true
+    method: "clahe"
+    clahe:
+      clip_limit: 2.0
+      tile_grid_size: [8, 8]
+  sharpening:
+    enabled: true
+    method: "unsharp"
+    unsharp:
+      kernel_size: [5, 5]
+      sigma: 1.0
+      amount: 1.5
+      threshold: 0
+
+# Synthetic data generation for denoising training
+synthetic_data:
+  enabled: true
+  num_samples: 10000
+  clean_source: "chest_xray"  # chest_xray, retinopathy, kidney, mixed
+  noise_models:
+    - name: "gaussian"
+      params:
+        mean: 0.0
+        std_range: [5, 50]  # 0-255 scale
+      weight: 0.4
+    - name: "poisson"
+      params:
+        scale_range: [0.5, 2.0]
+      weight: 0.3
+    - name: "rician"
+      params:
+        sigma_range: [5, 30]
+      weight: 0.2
+    - name: "mixed"
+      params:
+        gaussian_std: 15
+        poisson_scale: 1.0
+        rician_sigma: 10
+      weight: 0.1
+  output_format: "png"
+  split_ratio: [0.8, 0.1, 0.1]  # train, val, test
+
+# Denoising model training
+denoising_training:
+  model: "dncnn"  # dncnn, unet
+  loss: "mse"  # mse, l1, charbonnier, ssim, mse_ssim
+  mse_ssim_alpha: 0.84
+  patch_size: 64
+  stride: 32
+  augment: true
+  validation_metrics:
+    - "psnr"
+    - "ssim"
+    - "lpips"
+
+# Evaluation
+evaluation:
+  metrics:
+    - "psnr"
+    - "ssim"
+    - "lpips"
+    - "mse"
+    - "mae"
+  data_range: 255.0
+  compare_raw_vs_enhanced: true

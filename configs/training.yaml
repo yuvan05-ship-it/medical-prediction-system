@@ -1,0 +1,164 @@
+# Training Hyperparameters Configuration
+
+# Global training settings
+global:
+  seed: 42
+  deterministic: true
+  benchmark: false  # cudnn.benchmark
+  device: "auto"
+  num_gpus: 1
+  strategy: "auto"  # auto, ddp, deepspeed, fsdp
+  precision: "16-mixed"
+  gradient_clip_val: 1.0
+  accumulate_grad_batches: 1
+  detect_anomaly: false
+
+# Optimizer configurations
+optimizers:
+  adamw:
+    lr: 1e-4
+    weight_decay: 1e-4
+    betas: [0.9, 0.999]
+    eps: 1e-8
+  adam:
+    lr: 1e-4
+    weight_decay: 1e-4
+    betas: [0.9, 0.999]
+    eps: 1e-8
+  sgd:
+    lr: 1e-2
+    momentum: 0.9
+    weight_decay: 1e-4
+    nesterov: true
+  ranger:
+    lr: 1e-4
+    weight_decay: 1e-4
+
+# Scheduler configurations
+schedulers:
+  cosine_annealing:
+    t_max: 50
+    eta_min: 1e-6
+  cosine_annealing_warm_restarts:
+    t_0: 10
+    t_mult: 2
+    eta_min: 1e-6
+  one_cycle:
+    max_lr: 1e-3
+    pct_start: 0.3
+    div_factor: 25
+    final_div_factor: 1e4
+  reduce_lr_on_plateau:
+    mode: "max"
+    factor: 0.5
+    patience: 5
+    min_lr: 1e-6
+    threshold: 1e-4
+  step_lr:
+    step_size: 20
+    gamma: 0.1
+  exponential_lr:
+    gamma: 0.95
+  polynomial_lr:
+    power: 0.9
+    max_epochs: 50
+
+# Warmup configurations
+warmup:
+  enabled: true
+  epochs: 5
+  start_factor: 0.1
+  end_factor: 1.0
+
+# Loss functions
+losses:
+  cross_entropy:
+    label_smoothing: 0.1
+  binary_cross_entropy:
+    pos_weight: "auto"
+  focal_loss:
+    alpha: 0.25
+    gamma: 2.0
+    reduction: "mean"
+  label_smoothing_cross_entropy:
+    smoothing: 0.1
+  ordinal_cross_entropy:
+    num_classes: 5
+  asymmetric_loss:
+    gamma_neg: 4
+    gamma_pos: 1
+    clip: 0.05
+  dice_loss:
+    smooth: 1.0
+  tversky_loss:
+    alpha: 0.3
+    beta: 0.7
+  combo_loss:
+    ce_weight: 0.5
+    dice_weight: 0.5
+
+# Regularization
+regularization:
+  mixup:
+    enabled: false
+    alpha: 0.2
+  cutmix:
+    enabled: false
+    alpha: 1.0
+  cutout:
+    enabled: false
+    num_holes: 8
+    max_h_size: 32
+    max_w_size: 32
+  label_smoothing: 0.1
+  dropblock:
+    enabled: false
+    drop_prob: 0.1
+    block_size: 7
+  stochastic_depth:
+    enabled: false
+    drop_rate: 0.1
+
+# Early stopping
+early_stopping:
+  monitor: "val_f1_macro"
+  mode: "max"
+  patience: 10
+  min_delta: 1e-4
+  verbose: true
+
+# Model checkpointing
+checkpoint:
+  monitor: "val_f1_macro"
+  mode: "max"
+  save_top_k: 3
+  save_last: true
+  save_weights_only: false
+  every_n_epochs: 1
+  filename: "{epoch:03d}-{val_f1_macro:.4f}"
+  auto_insert_metric_name: true
+
+# Logging
+logging:
+  log_every_n_steps: 50
+  enable_model_summary: true
+  log_model: false  # Log model graph to wandb
+
+# Distributed training
+distributed:
+  find_unused_parameters: false
+  gradient_as_bucket_view: true
+  static_graph: false
+
+# Profiling
+profiler:
+  enabled: false
+  schedule:
+    wait: 1
+    warmup: 1
+    active: 3
+    repeat: 2
+  on_trace_ready: "tensorboard"
+  record_shapes: true
+  profile_memory: true
+  with_stack: true

@@ -1,0 +1,119 @@
+# Kidney Module Configuration (Ultrasound / CT for kidney pathology)
+
+module:
+  name: "kidney"
+  num_classes: 4
+  class_names:
+    - "Normal"
+    - "Cyst"
+    - "Stone"
+    - "Tumor"
+  task_type: "multiclass"
+
+# Model architecture
+model:
+  backbone: "resnet50"  # resnet50, densenet121, efficientnet_b0, convnext_tiny
+  pretrained: true
+  freeze_backbone: false
+  freeze_epochs: 5
+  dropout: 0.3
+  hidden_dim: 512
+  pool: "avg"
+  # For 3D volumes (CT), use 3D backbone
+  use_3d: false
+  backbone_3d: "resnet18_3d"
+
+# Dataset
+dataset:
+  name: "kidney_us"  # kidney_us, kidney_ct, kirc, ki67
+  root_dir: "${data.raw_dir}/kidney"
+  csv_file: "annotations.csv"
+  image_col: "image_path"
+  label_col: "label"
+  patient_id_col: "patient_id"
+  image_size: [224, 224]
+  cache_images: false
+  # For ultrasound: specific preprocessing
+  modality: "ultrasound"  # ultrasound, ct
+  window_center: null  # For CT windowing
+  window_width: null
+
+# Patient-level split
+split:
+  method: "patient"
+  ratios: [0.7, 0.15, 0.15]
+  stratify_by: "label"
+  seed: 42
+
+# Class imbalance handling
+imbalance:
+  method: "weighted_loss"
+  focal_loss:
+    alpha: 0.25
+    gamma: 2.0
+  class_weights: "auto"
+
+# Training
+training:
+  batch_size: 32
+  epochs: 50
+  early_stopping_patience: 10
+  optimizer:
+    lr: 1e-4
+    weight_decay: 1e-4
+  scheduler:
+    warmup_epochs: 5
+
+# Augmentation (ultrasound/CT specific)
+augmentation:
+  train:
+    horizontal_flip: 0.5
+    vertical_flip: 0.2
+    rotate_limit: 20
+    shift_scale_rotate:
+      shift_limit: 0.0625
+      scale_limit: 0.15
+      rotate_limit: 20
+      p: 0.6
+    brightness_contrast:
+      brightness_limit: 0.3
+      contrast_limit: 0.3
+      p: 0.5
+    gaussian_noise:
+      var_limit: [10, 50]
+      p: 0.3
+    clahe:
+      clip_limit: 3.0
+      tile_grid_size: [8, 8]
+      p: 0.4
+    elastic_transform:
+      alpha: 1
+      sigma: 50
+      p: 0.3
+    grid_distortion:
+      p: 0.2
+    # Ultrasound-specific: speckle noise simulation
+    speckle_noise:
+      scale_range: [0.05, 0.15]
+      p: 0.3
+    # CT-specific: simulate motion artifact
+    motion_blur:
+      kernel_size: [3, 7]
+      p: 0.1
+
+# Test-time augmentation
+tta:
+  enabled: true
+  transforms:
+    - "original"
+    - "horizontal_flip"
+
+# Evaluation
+evaluation:
+  metrics:
+    - "accuracy"
+    - "f1_macro"
+    - "f1_weighted"
+    - "auc_roc"
+    - "auc_pr"
+    - "confusion_matrix"
