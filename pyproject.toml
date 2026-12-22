@@ -116,6 +116,9 @@ medical-frontend = "src.frontend.app:main"
 where = ["src"]
 include = ["medical_prediction_system*"]
 
+[tool.setuptools.package-data]
+"*" = ["configs/*.yaml", "configs/**/*.yaml"]
+
 [tool.ruff]
 target-version = "py310"
 line-length = 100

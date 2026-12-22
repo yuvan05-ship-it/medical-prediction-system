@@ -1,0 +1,3 @@
+include configs/*.yaml
+include configs/**/*.yaml
+recursive-include configs *.yaml
