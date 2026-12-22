@@ -38,7 +38,7 @@ from medical_prediction_system.explainability.visualization import (
     overlay_to_base64,
     image_to_base64,
 )
-from medical_prediction_system.modules.chest_xray.dataset import CHEST_XRAY_PATHOLOGIES
+from medical_prediction_system.modules.chest_xray import CHEST_XRAY_PATHOLOGIES
 
 import torch
 import torch.nn.functional as F
