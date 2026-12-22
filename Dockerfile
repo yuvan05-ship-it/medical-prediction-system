@@ -13,7 +13,8 @@ FROM python:3.11-slim as base
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    MPLCONFIGDIR=/tmp/matplotlib
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -107,5 +108,5 @@ EXPOSE 8000 8501
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
-# Default command - API server
-CMD ["python", "-m", "uvicorn", "medical_prediction_system.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Default command - API server (uses PORT env var from Render/Cloud Run)
+CMD python -m uvicorn medical_prediction_system.api.main:app --host 0.0.0.0 --port ${PORT:-8000}

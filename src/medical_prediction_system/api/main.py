@@ -37,7 +37,7 @@ async def lifespan(app: FastAPI):
 
     # Load configuration
     try:
-        config = load_config("configs/base.yaml")
+        config = load_config("base")
         app_state["config"] = config
         logger.info("Configuration loaded successfully")
     except Exception as e:
