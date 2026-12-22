@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: medical-prediction-frontend
+    env: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://medical-prediction-system-kowd.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
