@@ -36,7 +36,7 @@ from medical_prediction_system.explainability.visualization import (
     overlay_heatmap,
     heatmap_to_base64,
     overlay_to_base64,
-    image_to_base64,
+    # image_to_base64 is imported from api.dependencies to avoid name conflict
 )
 from medical_prediction_system.modules.chest_xray import CHEST_XRAY_PATHOLOGIES
 
