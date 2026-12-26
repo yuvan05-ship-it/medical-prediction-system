@@ -5,14 +5,12 @@ POST /predict/{module} - Prediction with enhancement and Grad-CAM.
 """
 
 import time
-from fastapi import APIRouter, HTTPException, Depends, status, Path
+import base64
+import io
+from fastapi import APIRouter, HTTPException, Depends, status, Path, UploadFile, File, Form
 from typing import Dict, List, Optional, Any
 
-from medical_prediction_system.api.schemas.requests import (
-    PredictRequest,
-    ModuleName,
-    BatchPredictRequest,
-)
+from medical_prediction_system.api.schemas.requests import BatchPredictRequest
 from medical_prediction_system.api.schemas.responses import (
     PredictResponse,
     PathologyPrediction,
@@ -20,13 +18,10 @@ from medical_prediction_system.api.schemas.responses import (
     ErrorResponse,
 )
 from medical_prediction_system.api.dependencies import (
-    get_enhancement_pipeline,
     load_chest_xray_model,
     get_gradcam,
     get_model_path,
     preprocess_image_base64,
-    tensor_to_base64,
-    numpy_to_base64,
     image_to_base64,
     create_heatmap_overlay,
 )
@@ -36,7 +31,6 @@ from medical_prediction_system.explainability.visualization import (
     overlay_heatmap,
     heatmap_to_base64,
     overlay_to_base64,
-    # image_to_base64 is imported from api.dependencies to avoid name conflict
 )
 from medical_prediction_system.modules.chest_xray import CHEST_XRAY_PATHOLOGIES
 
@@ -44,6 +38,7 @@ import torch
 import torch.nn.functional as F
 import numpy as np
 import cv2
+from PIL import Image
 
 router = APIRouter(prefix="/predict", tags=["prediction"])
 
@@ -168,8 +163,16 @@ def create_pathology_predictions(
     description="Enhance image, run prediction, and generate Grad-CAM heatmap in one call.",
 )
 async def predict(
-    request: PredictRequest,
+    file: UploadFile = File(..., description="Medical image file"),
     module: ModuleName = Path(..., description="Module to use for prediction"),
+    denoising_method: str = Form("nlm", description="Denoising method"),
+    nlm_h: float = Form(10.0, description="NLM filter strength"),
+    clahe_clip_limit: float = Form(2.0, description="CLAHE clip limit"),
+    unsharp_amount: float = Form(1.5, description="Unsharp masking amount"),
+    threshold: float = Form(0.5, description="Classification threshold"),
+    return_gradcam: bool = Form(True, description="Return Grad-CAM heatmap"),
+    target_class: Optional[str] = Form(None, description="Target class for Grad-CAM"),
+    tta: bool = Form(False, description="Use test-time augmentation"),
 ) -> PredictResponse:
     """
     Predict pathology from medical image with enhancement and explainability.
@@ -180,7 +183,7 @@ async def predict(
     3. Generate Grad-CAM heatmap for top prediction
 
     Args:
-        request: Prediction request with image and parameters
+        file: Uploaded medical image file
         module: Module name (chest_xray, retinopathy, kidney, ecg)
 
     Returns:
@@ -205,15 +208,10 @@ async def predict(
         model_path = get_model_path(module.value)
         model = get_module_model(module, model_path)
 
-        # Step 1: Enhancement
+        # Step 1: Enhancement - Read uploaded file
         enhance_start = time.time()
 
-        # Decode base64 image
-        import base64
-        import io
-        from PIL import Image
-
-        image_data = base64.b64decode(request.image_base64)
+        image_data = await file.read()
         original_pil = Image.open(io.BytesIO(image_data))
 
         if original_pil.mode != "RGB":
@@ -227,18 +225,18 @@ async def predict(
                np.allclose(original_array[:, :, 1], original_array[:, :, 2]):
                 original_array = cv2.cvtColor(original_array, cv2.COLOR_RGB2GRAY)
 
-        # Store original
+        # Store original as base64
         original_base64 = image_to_base64(original_array)
 
         # Create enhancement pipeline
         enhance_config = PipelineConfig(
-            denoising_enabled=request.denoising_method.lower() != "none",
-            denoising_method=request.denoising_method.lower(),
-            nlm_h=request.nlm_h,
+            denoising_enabled=denoising_method.lower() != "none",
+            denoising_method=denoising_method.lower(),
+            nlm_h=nlm_h,
             contrast_enabled=True,
-            clahe_clip_limit=request.clahe_clip_limit,
+            clahe_clip_limit=clahe_clip_limit,
             sharpening_enabled=True,
-            unsharp_amount=request.unsharp_amount,
+            unsharp_amount=unsharp_amount,
         )
 
         pipeline = EnhancementPipeline(enhance_config)
@@ -256,7 +254,7 @@ async def predict(
 
         # Run inference
         inference_result = run_inference(
-            model, enhanced_tensor, module, request.threshold, request.tta
+            model, enhanced_tensor, module, threshold, tta
         )
         inference_time = (time.time() - inference_start) * 1000
 
@@ -265,7 +263,7 @@ async def predict(
             inference_result["probabilities"],
             inference_result["predictions"],
             pathologies,
-            request.threshold,
+            threshold,
         )
 
         # Top prediction
@@ -275,17 +273,17 @@ async def predict(
         gradcam_response = None
         gradcam_time = None
 
-        if request.return_gradcam:
+        if return_gradcam:
             gradcam_start = time.time()
 
             # Determine target class
             target_class_idx = None
             target_class_name = top_prediction.name if top_prediction else pathologies[0]
 
-            if request.target_class:
+            if target_class:
                 try:
-                    target_class_idx = pathologies.index(request.target_class)
-                    target_class_name = request.target_class
+                    target_class_idx = pathologies.index(target_class)
+                    target_class_name = target_class
                 except ValueError:
                     target_class_idx = np.argmax(inference_result["probabilities"])
                     target_class_name = pathologies[target_class_idx]
@@ -298,7 +296,6 @@ async def predict(
             heatmap = gradcam.generate(enhanced_tensor, target_class_idx)
 
             # Create visualizations
-            # Resize heatmap to match enhanced image
             if enhanced_array.ndim == 2:
                 enhanced_rgb = cv2.cvtColor(enhanced_array, cv2.COLOR_GRAY2RGB)
             else:
@@ -369,13 +366,19 @@ async def batch_predict(
 
     results = []
     for img_base64 in request.images_base64:
-        single_request = PredictRequest(
-            image_base64=img_base64,
+        image_bytes = base64.b64decode(img_base64)
+        upload_file = UploadFile(filename="image.png", file=io.BytesIO(image_bytes))
+        result = await predict(
+            file=upload_file,
             module=module,
+            denoising_method="nlm",
+            nlm_h=10.0,
+            clahe_clip_limit=2.0,
+            unsharp_amount=1.5,
             threshold=request.threshold,
             return_gradcam=request.return_gradcam,
+            tta=False,
         )
-        result = await predict(single_request, module)
         results.append(result)
 
     return results
