@@ -10,7 +10,7 @@ import io
 from fastapi import APIRouter, HTTPException, Depends, status, Path, UploadFile, File, Form
 from typing import Dict, List, Optional, Any
 
-from medical_prediction_system.api.schemas.requests import BatchPredictRequest
+from medical_prediction_system.api.schemas.requests import ModuleName, BatchPredictRequest
 from medical_prediction_system.api.schemas.responses import (
     PredictResponse,
     PathologyPrediction,
