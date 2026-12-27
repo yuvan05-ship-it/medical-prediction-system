@@ -66,9 +66,14 @@ training:
   epochs: 30
   early_stopping_patience: 8
   optimizer:
+    name: "adamw"
     lr: 5e-5
     weight_decay: 1e-4
   scheduler:
+    name: "cosine_annealing_warm_restarts"
+    t_0: 10
+    t_mult: 2
+    eta_min: 1e-6
     warmup_epochs: 3
 
 # Augmentation (overrides base)

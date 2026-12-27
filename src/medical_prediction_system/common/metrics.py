@@ -292,14 +292,24 @@ def calculate_per_class_metrics(
     Returns:
         Dictionary with per-class metrics
     """
-    n_classes = len(np.unique(y_true)) if class_names is None else len(class_names)
-    precision, recall, f1, support = precision_recall_fscore_support(
-        y_true, y_pred, average=None, zero_division=0
-    )
+    if y_true.ndim == 2:
+        n_classes = y_true.shape[1]
+    else:
+        n_classes = len(np.unique(y_true)) if class_names is None else len(class_names)
+
+    try:
+        precision, recall, f1, support = precision_recall_fscore_support(
+            y_true, y_pred, average=None, zero_division=0
+        )
+    except ValueError:
+        precision = np.zeros(n_classes)
+        recall = np.zeros(n_classes)
+        f1 = np.zeros(n_classes)
+        support = np.zeros(n_classes, dtype=int)
 
     results = {}
     for i in range(n_classes):
-        name = class_names[i] if class_names else f"class_{i}"
+        name = class_names[i] if class_names and i < len(class_names) else f"class_{i}"
         results[name] = {
             "precision": float(precision[i]),
             "recall": float(recall[i]),
@@ -307,7 +317,7 @@ def calculate_per_class_metrics(
             "support": int(support[i]),
         }
 
-        if y_score is not None and y_score.ndim == 2:
+        if y_score is not None and y_score.ndim == 2 and i < y_score.shape[1]:
             try:
                 results[name]["auc_roc"] = float(
                     roc_auc_score((y_true == i).astype(int), y_score[:, i])
@@ -345,19 +355,26 @@ def calculate_multilabel_metrics(
     metrics = {}
 
     # Sample-based metrics (per sample, then average)
-    metrics["accuracy_samples"] = accuracy_score(y_true, y_pred)
-    metrics["f1_samples"] = f1_score(y_true, y_pred, average="samples", zero_division=0)
-    metrics["precision_samples"] = precision_recall_fscore_support(
-        y_true, y_pred, average="samples", zero_division=0
-    )[0]
-    metrics["recall_samples"] = precision_recall_fscore_support(
-        y_true, y_pred, average="samples", zero_division=0
-    )[1]
+    metrics["accuracy_samples"] = float(np.mean(y_true == y_pred))
+    try:
+        metrics["f1_samples"] = float(f1_score(y_true, y_pred, average="samples", zero_division=0))
+        prfs = precision_recall_fscore_support(y_true, y_pred, average="samples", zero_division=0)
+        metrics["precision_samples"] = float(prfs[0])
+        metrics["recall_samples"] = float(prfs[1])
+    except ValueError:
+        metrics["f1_samples"] = 0.0
+        metrics["precision_samples"] = 0.0
+        metrics["recall_samples"] = 0.0
 
     # Class-based metrics (per class, then average)
-    metrics["f1_macro"] = f1_score(y_true, y_pred, average="macro", zero_division=0)
-    metrics["f1_micro"] = f1_score(y_true, y_pred, average="micro", zero_division=0)
-    metrics["f1_weighted"] = f1_score(y_true, y_pred, average="weighted", zero_division=0)
+    try:
+        metrics["f1_macro"] = float(f1_score(y_true, y_pred, average="macro", zero_division=0))
+        metrics["f1_micro"] = float(f1_score(y_true, y_pred, average="micro", zero_division=0))
+        metrics["f1_weighted"] = float(f1_score(y_true, y_pred, average="weighted", zero_division=0))
+    except ValueError:
+        metrics["f1_macro"] = 0.0
+        metrics["f1_micro"] = 0.0
+        metrics["f1_weighted"] = 0.0
 
     # AUC metrics
     try:
@@ -455,11 +472,11 @@ class MetricsTracker:
     ):
         """Accumulate batch predictions."""
         if isinstance(y_true, torch.Tensor):
-            y_true = y_true.detach().cpu().numpy()
+            y_true = y_true.detach().cpu().float().numpy()
         if isinstance(y_pred, torch.Tensor):
-            y_pred = y_pred.detach().cpu().numpy()
+            y_pred = y_pred.detach().cpu().float().numpy()
         if y_score is not None and isinstance(y_score, torch.Tensor):
-            y_score = y_score.detach().cpu().numpy()
+            y_score = y_score.detach().cpu().float().numpy()
 
         self.y_true_list.append(y_true)
         self.y_pred_list.append(y_pred)
@@ -471,9 +488,13 @@ class MetricsTracker:
         if not self.y_true_list:
             return {}
 
-        y_true = np.concatenate(self.y_true_list, axis=0)
-        y_pred = np.concatenate(self.y_pred_list, axis=0)
+        y_true = np.concatenate(self.y_true_list, axis=0).astype(int)
+        y_pred = np.concatenate(self.y_pred_list, axis=0).astype(int)
         y_score = np.concatenate(self.y_score_list, axis=0) if self.y_score_list else None
+
+        # CheXpert uncertain labels (-1) are treated as negative for metric computation
+        if self.task_type == "multilabel":
+            y_true = np.where(y_true == -1, 0, y_true)
 
         metrics = {}
 
@@ -508,8 +529,16 @@ class MetricsTracker:
             )
             metrics["per_class"] = per_class
 
-        # Confusion matrix
-        metrics["confusion_matrix"] = calculate_confusion_matrix(y_true, y_pred).tolist()
+        # Confusion matrix (per-label for multilabel tasks)
+        if self.task_type == "multilabel" and y_true.ndim == 2:
+            cm = {}
+            names = self.class_names or [str(i) for i in range(y_true.shape[1])]
+            for i, name in enumerate(names):
+                if i < y_true.shape[1]:
+                    cm[name] = confusion_matrix(y_true[:, i], y_pred[:, i]).tolist()
+            metrics["confusion_matrix"] = cm
+        else:
+            metrics["confusion_matrix"] = calculate_confusion_matrix(y_true, y_pred).tolist()
 
         # Bootstrap CI
         if self.compute_ci and y_score is not None:

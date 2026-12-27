@@ -12,7 +12,7 @@ import torch
 import cv2
 
 from medical_prediction_system.modules.base.dataset import BaseMedicalDataset, DatasetConfig, create_dataloaders
-from medical_prediction_system.common.config import load_config
+from medical_prediction_system.common.config import load_config, load_module_config
 
 
 # Module-level constant for pathology labels (CheXpert 14)
@@ -162,7 +162,7 @@ def create_chest_xray_dataloaders(
     Returns:
         Dictionary with train/val/test DataLoaders
     """
-    config = load_config("chest_xray")
+    config = load_module_config("chest_xray")
 
     # Override with enhancement settings
     dataset_config = DatasetConfig(
