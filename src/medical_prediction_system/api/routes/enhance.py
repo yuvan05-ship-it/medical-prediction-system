@@ -10,6 +10,8 @@ import io
 from fastapi import APIRouter, HTTPException, Depends, status, UploadFile, File, Form
 from typing import Dict, Optional
 
+import cv2
+import numpy as np
 from PIL import Image
 
 from medical_prediction_system.api.schemas.responses import EnhanceResponse, ErrorResponse
