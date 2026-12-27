@@ -77,7 +77,7 @@ export function EnhancePage() {
         topPrediction: undefined,
         timings: {
           total: response.processing_time_ms,
-          enhancement: response.enhancement_time_ms ?? 0,
+          enhancement: response.processing_time_ms,
           inference: 0,
           gradcam: undefined,
         },
