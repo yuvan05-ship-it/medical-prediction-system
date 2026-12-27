@@ -60,8 +60,8 @@ export function EnhancePage() {
 
     const formData = new FormData();
     formData.append('file', image);
-    formData.append('denoise_method', settings.denoise_method);
-    formData.append('denoise_strength', String(settings.denoise_strength));
+    formData.append('denoising_method', settings.denoise_method);
+    formData.append('nlm_h', String(settings.denoise_strength * 10));
     formData.append('clahe_clip_limit', String(settings.clahe_clip_limit));
     formData.append('clahe_tile_size', String(settings.clahe_tile_size));
     formData.append('unsharp_amount', String(settings.unsharp_amount));
@@ -75,11 +75,12 @@ export function EnhancePage() {
         originalImage: imagePreview!,
         enhancedImage: response.enhanced_image_base64,
         topPrediction: undefined,
-        timings: response.timings ? {
-          total: response.timings.total,
-          enhancement: response.timings.enhancement,
-          inference: response.timings.inference ?? 0,
-        } : undefined,
+        timings: {
+          total: response.processing_time_ms,
+          enhancement: response.enhancement_time_ms ?? 0,
+          inference: 0,
+          gradcam: undefined,
+        },
         settings: {
           image_base64: '',
           denoising_method: settings.denoise_method,

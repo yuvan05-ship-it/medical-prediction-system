@@ -71,8 +71,8 @@ export function PredictPage() {
     const formData = new FormData();
     formData.append('file', image);
     formData.append('return_gradcam', String(showGradCAM));
-    formData.append('denoise_method', enhancementSettings.denoise_method);
-    formData.append('denoise_strength', String(enhancementSettings.denoise_strength));
+    formData.append('denoising_method', enhancementSettings.denoise_method);
+    formData.append('nlm_h', String(enhancementSettings.denoise_strength * 10));
     formData.append('clahe_clip_limit', String(enhancementSettings.clahe_clip_limit));
     formData.append('clahe_tile_size', String(enhancementSettings.clahe_tile_size));
     formData.append('unsharp_amount', String(enhancementSettings.unsharp_amount));
@@ -86,9 +86,14 @@ export function PredictPage() {
         module: selectedModule,
         originalImage: imagePreview!,
         enhancedImage: response.enhanced_image_base64,
-        gradcamImage: response.gradcam_base64,
+        gradcamImage: response.gradcam?.heatmap_base64,
         topPrediction,
-        timings: response.timings!,
+        timings: {
+          total: response.processing_time_ms,
+          enhancement: response.enhancement_time_ms,
+          inference: response.inference_time_ms,
+          gradcam: response.gradcam_time_ms ?? undefined,
+        },
         settings: {
           image_base64: '',
           module: selectedModule,
@@ -197,10 +202,10 @@ export function PredictPage() {
                   enhancedLabel="Enhanced"
                 />
 
-                {(result?.gradcam_base64 || showGradCAM) && (
+                {(result?.gradcam?.heatmap_base64 || showGradCAM) && (
                   <GradCAMOverlay
                     original={imagePreview}
-                    gradcam={result?.gradcam_base64 ? `data:image/png;base64,${result.gradcam_base64}` : null}
+                    gradcam={result?.gradcam?.heatmap_base64 ? `data:image/png;base64,${result.gradcam?.heatmap_base64}` : null}
                     visible={showGradCAM}
                     onToggle={setShowGradCAM}
                     label="Grad-CAM Overlay"
@@ -209,12 +214,12 @@ export function PredictPage() {
               </div>
             )}
 
-            {result?.timings && (
+            {result && (
               <TimingBadges
-                total={result.timings.total}
-                enhancement={result.timings.enhancement}
-                inference={result.timings.inference}
-                gradcam={result.timings.gradcam}
+                total={result.processing_time_ms}
+                enhancement={result.enhancement_time_ms}
+                inference={result.inference_time_ms}
+                gradcam={result.gradcam_time_ms ?? undefined}
               />
             )}
 
@@ -271,10 +276,17 @@ export function PredictPage() {
             module: selectedModule,
             timestamp: Date.now(),
             originalImage: imagePreview!,
-            enhancedImage: result.enhanced_image_base64,
-            gradcamImage: result.gradcam_base64,
+            enhancedImage: `data:image/png;base64,${result.enhanced_image_base64}`,
+            gradcamImage: result.gradcam?.heatmap_base64
+              ? `data:image/png;base64,${result.gradcam.heatmap_base64}`
+              : undefined,
             predictions: result.predictions,
-            timings: result.timings!,
+            timings: {
+              total: result.processing_time_ms / 1000,
+              enhancement: result.enhancement_time_ms / 1000,
+              inference: result.inference_time_ms / 1000,
+              gradcam: result.gradcam_time_ms ? result.gradcam_time_ms / 1000 : undefined,
+            },
             settings: enhancementSettings,
           }}
         />
