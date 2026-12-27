@@ -67,8 +67,21 @@ def load_chest_xray_model(model_path: Optional[str] = None) -> nn.Module:
 
     # Load weights if provided
     if model_path and Path(model_path).exists():
-        state_dict = torch.load(model_path, map_location=get_device())
-        model.load_state_dict(state_dict)
+        checkpoint = torch.load(model_path, map_location=get_device())
+        # Support PyTorch Lightning checkpoints, which nest the state dict
+        # under the "state_dict" key and prefix module keys with "model."
+        if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
+            state_dict = {
+                (k[len("model."):] if k.startswith("model.") else k): v
+                for k, v in checkpoint["state_dict"].items()
+            }
+        else:
+            state_dict = checkpoint
+        # Drop checkpoint-only keys (e.g. Lightning criterion buffers) so only
+        # the classifier's own weights are loaded
+        model_keys = model.state_dict().keys()
+        state_dict = {k: v for k, v in state_dict.items() if k in model_keys}
+        model.load_state_dict(state_dict, strict=True)
         print(f"Loaded chest X-ray model from {model_path}")
     else:
         print("Using untrained chest X-ray model (random weights)")
