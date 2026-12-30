@@ -34,7 +34,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: gpu-production
+      target: production
     container_name: medical-prediction-api-gpu
     ports:
       - "8001:8000"
@@ -153,7 +153,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: gpu-production
+      target: production
     container_name: medical-prediction-trainer
     volumes:
       - ./src:/app/src

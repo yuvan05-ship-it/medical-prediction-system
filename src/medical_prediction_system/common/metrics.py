@@ -355,25 +355,34 @@ def calculate_multilabel_metrics(
     metrics = {}
 
     # Sample-based metrics (per sample, then average)
-    metrics["accuracy_samples"] = float(np.mean(y_true == y_pred))
+    try:
+        metrics["accuracy_samples"] = float(accuracy_score(y_true, y_pred))
+    except ValueError:
+        metrics["accuracy_samples"] = 0.0
     try:
         metrics["f1_samples"] = float(f1_score(y_true, y_pred, average="samples", zero_division=0))
+    except ValueError:
+        metrics["f1_samples"] = 0.0
+    try:
         prfs = precision_recall_fscore_support(y_true, y_pred, average="samples", zero_division=0)
         metrics["precision_samples"] = float(prfs[0])
         metrics["recall_samples"] = float(prfs[1])
     except ValueError:
-        metrics["f1_samples"] = 0.0
         metrics["precision_samples"] = 0.0
         metrics["recall_samples"] = 0.0
 
     # Class-based metrics (per class, then average)
     try:
         metrics["f1_macro"] = float(f1_score(y_true, y_pred, average="macro", zero_division=0))
-        metrics["f1_micro"] = float(f1_score(y_true, y_pred, average="micro", zero_division=0))
-        metrics["f1_weighted"] = float(f1_score(y_true, y_pred, average="weighted", zero_division=0))
     except ValueError:
         metrics["f1_macro"] = 0.0
+    try:
+        metrics["f1_micro"] = float(f1_score(y_true, y_pred, average="micro", zero_division=0))
+    except ValueError:
         metrics["f1_micro"] = 0.0
+    try:
+        metrics["f1_weighted"] = float(f1_score(y_true, y_pred, average="weighted", zero_division=0))
+    except ValueError:
         metrics["f1_weighted"] = 0.0
 
     # AUC metrics

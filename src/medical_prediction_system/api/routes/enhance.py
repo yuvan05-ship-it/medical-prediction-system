@@ -5,17 +5,16 @@ POST /enhance - Image enhancement endpoint.
 """
 
 import time
-import base64
-import io
-from fastapi import APIRouter, HTTPException, Depends, status, UploadFile, File, Form
-from typing import Dict, Optional
-
 import cv2
 import numpy as np
-from PIL import Image
+from fastapi import APIRouter, HTTPException, Depends, status
+from typing import Dict, Optional
 
+from medical_prediction_system.api.schemas.requests import EnhanceRequest
 from medical_prediction_system.api.schemas.responses import EnhanceResponse, ErrorResponse
 from medical_prediction_system.api.dependencies import (
+    get_enhancement_pipeline,
+    preprocess_image_base64,
     numpy_to_base64,
     image_to_base64,
 )
@@ -34,14 +33,7 @@ router = APIRouter(prefix="/enhance", tags=["enhancement"])
     summary="Enhance medical image",
     description="Apply denoising, contrast enhancement, and sharpening to medical image.",
 )
-async def enhance_image(
-    file: UploadFile = File(..., description="Medical image file"),
-    denoising_method: str = Form("nlm", description="Denoising method"),
-    nlm_h: float = Form(10.0, description="NLM filter strength"),
-    clahe_clip_limit: float = Form(2.0, description="CLAHE clip limit"),
-    unsharp_amount: float = Form(1.5, description="Unsharp masking amount"),
-    return_intermediate: bool = Form(False, description="Return intermediate stages"),
-) -> EnhanceResponse:
+async def enhance_image(request: EnhanceRequest) -> EnhanceResponse:
     """
     Enhance a medical image using the enhancement pipeline.
 
@@ -51,7 +43,7 @@ async def enhance_image(
     3. Sharpening (Unsharp Masking)
 
     Args:
-        file: Uploaded medical image file
+        request: Enhancement request with base64 image and parameters
 
     Returns:
         Enhanced image and optional intermediate stages
@@ -59,7 +51,12 @@ async def enhance_image(
     start_time = time.time()
 
     try:
-        image_data = await file.read()
+        # Decode base64 image
+        import base64
+        import io
+        from PIL import Image
+
+        image_data = base64.b64decode(request.image_base64)
         image = Image.open(io.BytesIO(image_data))
 
         # Convert to RGB
@@ -70,6 +67,7 @@ async def enhance_image(
 
         # Convert to grayscale if needed (medical images often grayscale)
         if original_array.ndim == 3 and original_array.shape[2] == 3:
+            # Check if actually grayscale
             if np.allclose(original_array[:, :, 0], original_array[:, :, 1]) and \
                np.allclose(original_array[:, :, 1], original_array[:, :, 2]):
                 original_array = cv2.cvtColor(original_array, cv2.COLOR_RGB2GRAY)
@@ -79,37 +77,32 @@ async def enhance_image(
 
         # Create pipeline with request parameters
         config = PipelineConfig(
-            denoising_enabled=denoising_method.lower() != "none",
-            denoising_method=denoising_method.lower(),
-            nlm_h=nlm_h,
+            denoising_enabled=request.denoising_method.lower() != "none",
+            denoising_method=request.denoising_method.lower(),
+            nlm_h=request.nlm_h,
             contrast_enabled=True,
-            clahe_clip_limit=clahe_clip_limit,
+            clahe_clip_limit=request.clahe_clip_limit,
             sharpening_enabled=True,
-            unsharp_amount=unsharp_amount,
+            unsharp_amount=request.unsharp_amount,
         )
 
         pipeline = EnhancementPipeline(config)
 
         # Process image
         enhance_start = time.time()
-        result = pipeline.process(original_array)
+        if request.return_intermediate:
+            enhanced_array, intermediates = pipeline.enhance(original_array, return_intermediate=True)
+            intermediate_stages = {
+                stage: image_to_base64(img_arr)
+                for stage, img_arr in intermediates.items()
+                if stage != "input"
+            }
+        else:
+            enhanced_array = pipeline.enhance(original_array)
+            intermediate_stages = None
         enhancement_time = (time.time() - enhance_start) * 1000
 
-        # Get enhanced image
-        enhanced_array = result.enhanced_image
-
-        # Prepare response
         enhanced_base64 = image_to_base64(enhanced_array)
-
-        intermediate_stages = None
-        if return_intermediate:
-            intermediate_stages = {}
-            if result.denoised_image is not None:
-                intermediate_stages["denoised"] = image_to_base64(result.denoised_image)
-            if result.contrast_enhanced_image is not None:
-                intermediate_stages["contrast_enhanced"] = image_to_base64(result.contrast_enhanced_image)
-            if result.sharpened_image is not None:
-                intermediate_stages["sharpened"] = image_to_base64(result.sharpened_image)
 
         total_time = (time.time() - start_time) * 1000
 

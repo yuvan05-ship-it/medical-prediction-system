@@ -15,8 +15,7 @@ from medical_prediction_system.modules.base.dataset import BaseMedicalDataset, D
 from medical_prediction_system.common.config import load_config, load_module_config
 
 
-# Module-level constant for pathology labels (CheXpert 14)
-CHEXPERT_LABELS = [
+CHEST_XRAY_PATHOLOGIES = [
     "No Finding",
     "Enlarged Cardiomediastinum",
     "Cardiomegaly",
@@ -49,6 +48,8 @@ class ChestXrayDataset(BaseMedicalDataset):
     - Class imbalance handling
     - Optional enhancement pipeline
     """
+
+    CHEXPERT_LABELS = CHEST_XRAY_PATHOLOGIES
 
     def __init__(
         self,

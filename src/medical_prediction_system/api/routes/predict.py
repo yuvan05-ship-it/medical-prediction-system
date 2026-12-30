@@ -240,8 +240,7 @@ async def predict(
         )
 
         pipeline = EnhancementPipeline(enhance_config)
-        result = pipeline.process(original_array)
-        enhanced_array = result.enhanced_image
+        enhanced_array = pipeline.enhance(original_array)
         enhancement_time = (time.time() - enhance_start) * 1000
 
         # Step 2: Preprocess for model

@@ -163,13 +163,9 @@ class BaseClassifier(nn.Module):
         # Head
         logits = self.head(features)
 
-        # Apply activation based on task type
-        if self.config.task_type == "multilabel":
-            return torch.sigmoid(logits)
-        elif self.config.task_type == "binary":
-            return torch.sigmoid(logits)
-        else:
-            return logits  # Raw logits for CrossEntropy
+        # Return raw logits; activation (sigmoid/softmax) is applied by
+        # the loss function or inference code (BCEWithLogitsLoss expects logits)
+        return logits
 
     def freeze_backbone(self, freeze: bool = True):
         """Freeze or unfreeze backbone parameters."""
