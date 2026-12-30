@@ -11,6 +11,7 @@ import torch
 from typing import Optional, Dict, Any, Tuple, Union, List
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 
 from medical_prediction_system.enhancement.denoising.nlm import NLMDenoiser, NLMConfig
 from medical_prediction_system.enhancement.denoising.dncnn import DnCNN
@@ -18,6 +19,15 @@ from medical_prediction_system.enhancement.denoising.unet import UNetDenoiser, c
 from medical_prediction_system.enhancement.contrast.clahe import CLAHEEnhancer, CLAHEConfig
 from medical_prediction_system.enhancement.sharpening.unsharp import UnsharpMasking, UnsharpConfig
 from medical_prediction_system.common.config import load_config
+
+
+@dataclass
+class PipelineResult:
+    """Result of running the enhancement pipeline."""
+    enhanced_image: np.ndarray
+    denoised_image: Optional[np.ndarray] = None
+    contrast_enhanced_image: Optional[np.ndarray] = None
+    sharpened_image: Optional[np.ndarray] = None
 
 
 @dataclass
@@ -147,6 +157,28 @@ class EnhancementPipeline:
         if return_intermediate:
             return img, intermediates
         return img
+
+    def process(
+        self,
+        image: Union[np.ndarray, torch.Tensor],
+        return_intermediate: bool = False,
+    ) -> PipelineResult:
+        """
+        Process image through the full enhancement pipeline.
+
+        Returns a PipelineResult with the enhanced image and optional
+        intermediate stages. This is the API-facing entry point.
+        """
+        if return_intermediate:
+            img, intermediates = self.enhance(image, return_intermediate=True)
+            return PipelineResult(
+                enhanced_image=img,
+                denoised_image=intermediates.get("denoised"),
+                contrast_enhanced_image=intermediates.get("clahe"),
+                sharpened_image=intermediates.get("sharpened"),
+            )
+        img = self.enhance(image, return_intermediate=False)
+        return PipelineResult(enhanced_image=img)
 
     def _denoise_dncnn(self, image: np.ndarray) -> np.ndarray:
         """Apply DnCNN denoising."""

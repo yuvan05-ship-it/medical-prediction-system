@@ -6,6 +6,7 @@ Supports both image and signal (ECG) data.
 """
 
 import os
+import platform
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union, Any, Callable
 from dataclasses import dataclass, field
@@ -273,7 +274,7 @@ def create_dataloaders(
     config: DatasetConfig,
     batch_size: int = 32,
     val_batch_size: int = 64,
-    num_workers: int = 4,
+    num_workers: Optional[int] = None,
     pin_memory: bool = True,
 ) -> Dict[str, DataLoader]:
     """
@@ -282,6 +283,11 @@ def create_dataloaders(
     Returns:
         Dictionary with 'train', 'val', 'test' DataLoaders
     """
+    # Default num_workers: 0 on Windows (multiprocessing spawn hangs),
+    # 4 elsewhere for parallel data loading
+    if num_workers is None:
+        num_workers = 0 if platform.system() == "Windows" else 4
+
     # Compute splits once
     df = pd.read_csv(Path(config.root_dir) / config.csv_file)
     splits = create_splits(

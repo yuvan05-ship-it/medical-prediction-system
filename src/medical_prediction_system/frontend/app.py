@@ -82,13 +82,34 @@ if "history" not in st.session_state:
 
 
 def call_api(endpoint: str, data: dict, method: str = "POST") -> dict:
-    """Call API endpoint."""
+    """Call API endpoint with JSON body."""
     url = f"{API_BASE_URL}{endpoint}"
     try:
         if method == "POST":
             response = requests.post(url, json=data, timeout=60)
         else:
             response = requests.get(url, timeout=30)
+        response.raise_for_status()
+        return response.json()
+    except requests.exceptions.ConnectionError:
+        st.error("❌ Cannot connect to API. Please ensure the backend is running.")
+        return None
+    except requests.exceptions.Timeout:
+        st.error("❌ Request timed out. The model may be loading.")
+        return None
+    except requests.exceptions.HTTPError as e:
+        st.error(f"❌ API Error: {e.response.status_code} - {e.response.text}")
+        return None
+    except Exception as e:
+        st.error(f"❌ Error: {str(e)}")
+        return None
+
+
+def call_api_form(endpoint: str, data: dict, files: dict = None) -> dict:
+    """Call API endpoint with multipart/form-data (file upload)."""
+    url = f"{API_BASE_URL}{endpoint}"
+    try:
+        response = requests.post(url, data=data, files=files, timeout=60)
         response.raise_for_status()
         return response.json()
     except requests.exceptions.ConnectionError:
@@ -190,10 +211,11 @@ def enhancement_page():
             image = Image.open(uploaded_file)
             st.image(image, caption="Uploaded Image", use_container_width=True)
 
-            # Convert to base64
+            # Convert to bytes for form upload to API
             buffered = io.BytesIO()
             image.save(buffered, format="PNG")
-            img_base64 = base64.b64encode(buffered.getvalue()).decode()
+            img_bytes = buffered.getvalue()
+            img_base64 = base64.b64encode(img_bytes).decode()
 
             # Enhancement parameters
             st.markdown("### Enhancement Parameters")
@@ -222,14 +244,15 @@ def enhancement_page():
             if st.button("🚀 Enhance Image", type="primary"):
                 with st.spinner("Enhancing image..."):
                     start = time.time()
-                    result = call_api("/enhance", {
-                        "image_base64": img_base64,
+                    files = {"file": ("image.png", img_bytes, "image/png")}
+                    form_data = {
                         "denoising_method": denoising_method,
-                        "nlm_h": nlm_h,
-                        "clahe_clip_limit": clahe_clip,
-                        "unsharp_amount": unsharp_amount,
-                        "return_intermediate": return_intermediate,
-                    })
+                        "nlm_h": str(nlm_h),
+                        "clahe_clip_limit": str(clahe_clip),
+                        "unsharp_amount": str(unsharp_amount),
+                        "return_intermediate": "true" if return_intermediate else "false",
+                    }
+                    result = call_api_form("/enhance", data=form_data, files=files)
                     elapsed = time.time() - start
 
                 if result:
@@ -313,9 +336,11 @@ def prediction_page():
             image = Image.open(uploaded_file)
             st.image(image, caption="Uploaded Image", use_container_width=True)
 
+            # Convert to bytes for form upload to API
             buffered = io.BytesIO()
             image.save(buffered, format="PNG")
-            img_base64 = base64.b64encode(buffered.getvalue()).decode()
+            img_bytes = buffered.getvalue()
+            img_base64 = base64.b64encode(img_bytes).decode()
 
             # Parameters
             st.markdown("### Parameters")
@@ -332,17 +357,18 @@ def prediction_page():
             if st.button("🔮 Predict", type="primary"):
                 with st.spinner("Running prediction pipeline..."):
                     start = time.time()
-                    result = call_api(f"/predict/{module}", {
-                        "image_base64": img_base64,
+                    files = {"file": ("image.png", img_bytes, "image/png")}
+                    form_data = {
                         "module": module,
-                        "threshold": threshold,
-                        "return_gradcam": return_gradcam,
-                        "tta": tta,
+                        "threshold": str(threshold),
+                        "return_gradcam": "true" if return_gradcam else "false",
+                        "tta": "true" if tta else "false",
                         "denoising_method": denoising_method,
-                        "nlm_h": nlm_h,
-                        "clahe_clip_limit": clahe_clip,
-                        "unsharp_amount": unsharp_amount,
-                    })
+                        "nlm_h": str(nlm_h),
+                        "clahe_clip_limit": str(clahe_clip),
+                        "unsharp_amount": str(unsharp_amount),
+                    }
+                    result = call_api_form(f"/predict/{module}", data=form_data, files=files)
                     elapsed = time.time() - start
 
                 if result:

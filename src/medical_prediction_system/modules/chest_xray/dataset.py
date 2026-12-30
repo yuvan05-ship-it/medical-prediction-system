@@ -146,7 +146,7 @@ def create_chest_xray_dataloaders(
     config_path: str = "configs/chest_xray.yaml",
     batch_size: int = 16,
     val_batch_size: int = 32,
-    num_workers: int = 4,
+    num_workers: Optional[int] = None,
     pin_memory: bool = True,
     use_enhancement: bool = False,
     enhancement_config: Optional[Any] = None,
