@@ -32,6 +32,9 @@ CHEST_XRAY_PATHOLOGIES = [
     "Support Devices",
 ]
 
+# Module-level alias for API compatibility (imported by modules/__init__.py)
+CHEXPERT_LABELS = CHEST_XRAY_PATHOLOGIES
+
 
 class ChestXrayDataset(BaseMedicalDataset):
     """
