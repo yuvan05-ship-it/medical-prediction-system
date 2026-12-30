@@ -99,15 +99,15 @@ RUN mkdir -p /app/models /app/logs /app/data && \
     chown -R appuser:appuser /app/models /app/logs /app/data
 
 # Download trained model weights at build time.
-# Upload models/chest_xray/densenet121/epoch=000-val_f1_macro=0.2104.ckpt
-# (86 MB, produced by scripts/generate_synthetic_data.py + trainer) to a public
-# file host (e.g. a GitHub Release asset) and paste the direct download URL
-# below. If left as the placeholder, the API starts with random weights.
+# Upload models/chest_xray/densenet121/epoch=001-val_f1_macro=0.2180.ckpt
+# (86 MB, produced by comparison training) to a GitHub Release asset
+# and paste the direct download URL below. If left as the placeholder,
+# the API starts with random weights.
 RUN mkdir -p /app/models/chest_xray/densenet121 && \
     (wget -q --tries=2 --connect-timeout=20 \
-      "https://github.com/yuvan05-ship-it/medical-prediction-system/releases/download/v1.0-weights/epoch=000-val_f1_macro=0.2104.ckpt" \
+      "https://github.com/yuvan05-ship-it/medical-prediction-system/releases/download/v1.0-weights/epoch=001-val_f1_macro=0.2180.ckpt" \
       -O /tmp/model.ckpt.part && \
-      mv /tmp/model.ckpt.part /app/models/chest_xray/densenet121/epoch=000-val_f1_macro=0.2104.ckpt \
+      mv /tmp/model.ckpt.part /app/models/chest_xray/densenet121/epoch=001-val_f1_macro=0.2180.ckpt \
      || echo "Model weights URL not configured - API will use random weights")
 
 # Switch to non-root user
