@@ -7,6 +7,7 @@ POST /predict/{module} - Prediction with enhancement and Grad-CAM.
 import time
 import base64
 import io
+import os
 from fastapi import APIRouter, HTTPException, Depends, status, Path, UploadFile, File, Form
 from typing import Dict, List, Optional, Any
 
@@ -206,6 +207,12 @@ async def predict(
 
         # Load model
         model_path = get_model_path(module.value)
+        if model_path is None and os.getenv("ALLOW_UNTRAINED_MODELS", "0") != "1":
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"No trained model available for module '{module.value}'. "
+                       "Upload a checkpoint or set ALLOW_UNTRAINED_MODELS=1 to allow untrained models.",
+            )
         model = get_module_model(module, model_path)
 
         # Step 1: Enhancement - Read uploaded file

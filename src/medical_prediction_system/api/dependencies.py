@@ -109,11 +109,14 @@ def get_gradcam(model: nn.Module, module_name: str) -> GradCAM:
 
 
 def get_model_path(module: str) -> Optional[str]:
-    """Get model path for module."""
+    """Get model path for module.
+
+    Searches recursively through subfolders so checkpoints saved in
+    models/chest_xray/densenet121/ (or any nested directory) are found.
+    """
     model_dir = Path("models") / module
     if model_dir.exists():
-        # Find best model
-        checkpoints = list(model_dir.glob("*.ckpt")) + list(model_dir.glob("*.pth"))
+        checkpoints = list(model_dir.rglob("*.ckpt")) + list(model_dir.rglob("*.pth"))
         if checkpoints:
             # Sort by modification time, return latest
             return str(sorted(checkpoints, key=lambda x: x.stat().st_mtime)[-1])
