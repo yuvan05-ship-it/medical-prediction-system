@@ -60,7 +60,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
       // ignore parse error
     }
     throw new ApiError(
-      getFriendlyMessage({} as ApiError),
+      getFriendlyMessage({ status: response.status } as ApiError),
       response.status,
       detail,
       code
