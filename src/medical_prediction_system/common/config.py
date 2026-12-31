@@ -60,7 +60,23 @@ def load_config(
         Config object with merged configuration
     """
     if config_dir is None:
-        config_dir = Path(__file__).parents[3] / "configs"
+        # Resolve the configs directory robustly. When the package is installed
+        # non-editable into site-packages (e.g. in a Docker container), __file__
+        # points to site-packages, so parents[3] would be wrong. Try several
+        # candidate locations and fall back to the source-tree layout for the
+        # error message.
+        _candidates = [
+            Path(__file__).parents[3] / "configs",  # source tree layout
+            Path("/app/configs"),                    # Docker/production layout
+            Path.cwd() / "configs",                  # CWD layout
+        ]
+        config_dir = None
+        for _c in _candidates:
+            if _c.exists():
+                config_dir = _c
+                break
+        if config_dir is None:
+            config_dir = _candidates[0]
     else:
         config_dir = Path(config_dir)
 
@@ -109,7 +125,23 @@ def load_module_config(
         Merged Config object
     """
     if config_dir is None:
-        config_dir = Path(__file__).parents[3] / "configs"
+        # Resolve the configs directory robustly. When the package is installed
+        # non-editable into site-packages (e.g. in a Docker container), __file__
+        # points to site-packages, so parents[3] would be wrong. Try several
+        # candidate locations and fall back to the source-tree layout for the
+        # error message.
+        _candidates = [
+            Path(__file__).parents[3] / "configs",  # source tree layout
+            Path("/app/configs"),                    # Docker/production layout
+            Path.cwd() / "configs",                  # CWD layout
+        ]
+        config_dir = None
+        for _c in _candidates:
+            if _c.exists():
+                config_dir = _c
+                break
+        if config_dir is None:
+            config_dir = _candidates[0]
     else:
         config_dir = Path(config_dir)
 
